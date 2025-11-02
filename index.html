@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英単語学習アプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f0f0;
+        }
+        .tab-button.active {
+            background-color: #007BFF;
+            color: white;
+        }
+        .container {
+            min-height: 400px;
+        }
+        .word-display {
+            min-height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .title-font {
+            font-family: 'Mochiy Pop One', sans-serif;
+        }
+        
+        .mode-button {
+            transition: all 0.2s ease-in-out; 
+            border: 3px solid transparent; 
+        }
+        .mode-button.active {
+            border: 3px solid #ef4444; 
+            transform: scale(1.05); 
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-100">
+
+    <div class="container bg-white p-8 rounded-xl shadow-lg w-full max-w-2xl text-center">
+        <h1 class="title-font text-4xl font-bold text-gray-800 mb-2">英単語学習アプリ</h1>
+        <p class="text-gray-600 mb-6">発音しながら覚えよう！</p>
+
+        <div class="flex justify-center mb-6">
+            <button id="inputTab" class="tab-button px-6 py-2 rounded-l-lg font-medium transition-colors duration-200 active">学習したい語彙を選ぶ</button>
+            <button id="learnTab" class="tab-button px-6 py-2 rounded-r-lg font-medium transition-colors duration-200">フラッシュカードで学習する</button>
+        </div>
+
+        <div id="input-section" class="tab-content">
+            <p class="text-gray-600 mb-4">Excelなどの表から、A列に英単語、B列に語義（意味）の形式でデータをコピーして、下のテキストエリアに貼り付けてください。</p>
+            <textarea id="dataInput" class="w-full h-40 p-3 mb-4 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="例：
+apple	りんご
+book	本
+dog	犬"></textarea>
+            <button id="loadWordsBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">データを読み込む</button>
+            <p id="message" class="mt-4 font-medium"></p>
+        </div>
+
+        <div id="learn-section" class="tab-content hidden">
+            
+            <div class="relative mb-8">
+                <div id="wordCard" class="word-display text-4xl font-bold text-gray-700 p-6 border-2 border-dashed border-gray-300 rounded-xl bg-white shadow-inner cursor-pointer">
+                    データがありません
+                </div>
+                <div id="pauseOverlay" class="hidden absolute inset-0 flex justify-center items-center bg-black bg-opacity-30 rounded-xl cursor-pointer">
+                    <span class="text-6xl text-white">⏸️</span>
+                </div>
+            </div>
+            <fieldset class="border-2 border-gray-200 rounded-lg p-4 mb-4">
+                <legend class="px-2 font-semibold text-gray-700">覚え方を選ぶ</legend>
+                <div class="flex justify-center items-center gap-4 flex-wrap">
+                    <button id="englishJapaneseBtn" class="mode-button bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-200">英（↔日）</button>
+                    <button id="japaneseEnglishBtn" class="mode-button bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-200">日（↔英）</button>
+                    <button id="japaneseToEnglishAudioBtn" class="mode-button bg-lime-500 hover:bg-lime-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-200">日→英＋🔊</button>
+                    <button id="audioToEnglishJapaneseBtn" class="mode-button bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-200">🔊→英＋日</button>
+                </div>
+            </fieldset>
+
+            <div class="controls flex justify-center items-center gap-4 flex-wrap">
+                 <button id="restartBtn" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200">最初から</button>
+                <button id="previousWordBtn" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-5 rounded-lg transition-colors duration-200 text-xl">◀</button>
+                <button id="nextWordBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-lg transition-colors duration-200 text-xl">▶</button>
+                <button id="shuffleBtn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200">シャッフル</button>
+                <button id="autoplayBtn" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200">通し再生</button>
+            </div>
+            <div class="flex justify-center items-center gap-4 flex-wrap mt-4">
+                 <button id="speakNormalBtn" class="speaker-button bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200">🔊</button>
+                <button id="speakSlowBtn" class="speaker-button bg-purple-500 hover:bg-purple-600 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200">ゆっくり🔊</button>
+            </div>
+
+            <p id="counter" class="mt-4 text-gray-500 text-sm"></p>
+        </div>
+    </div>
+
+    <script>
+        let words = [];
+        let currentWordIndex = 0;
+        let isAutoplayOn = false;
+        let learningMode = 'english-japanese';
+        let subModeToggle = true;
+
+        let isPaused = false;
+        let pausableTimer = { id: null, remaining: 0, start: 0, callback: null };
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const dataInput = document.getElementById('dataInput');
+            const wordCard = document.getElementById('wordCard');
+            // ▼▼▼ 修正箇所 (オーバーレイを取得) ▼▼▼
+            const pauseOverlay = document.getElementById('pauseOverlay');
+            // ▲▲▲ 修正箇所 ▲▲▲
+            const messageDisplay = document.getElementById('message');
+            const inputSection = document.getElementById('input-section');
+            const learnSection = document.getElementById('learn-section');
+            const counterDisplay = document.getElementById('counter');
+            const inputTab = document.getElementById('inputTab');
+            const learnTab = document.getElementById('learnTab');
+            const autoplayBtn = document.getElementById('autoplayBtn');
+
+            const englishJapaneseBtn = document.getElementById('englishJapaneseBtn');
+            const japaneseEnglishBtn = document.getElementById('japaneseEnglishBtn');
+            const japaneseToEnglishAudioBtn = document.getElementById('japaneseToEnglishAudioBtn');
+            const audioToEnglishJapaneseBtn = document.getElementById('audioToEnglishJapaneseBtn');
+            const modeButtons = [englishJapaneseBtn, japaneseEnglishBtn, japaneseToEnglishAudioBtn, audioToEnglishJapaneseBtn];
+
+            inputTab.addEventListener('click', () => showTab('input-section'));
+            learnTab.addEventListener('click', () => showTab('learn-section'));
+            
+            document.getElementById('loadWordsBtn').addEventListener('click', loadWords);
+            
+            // ▼▼▼ 修正箇所 (オーバーレイにもクリックイベントを追加) ▼▼▼
+            wordCard.addEventListener('click', handleCardClick);
+            pauseOverlay.addEventListener('click', handleCardClick);
+            // ▲▲▲ 修正箇所 ▲▲▲
+
+            englishJapaneseBtn.addEventListener('click', handleEnglishJapaneseToggle);
+            japaneseEnglishBtn.addEventListener('click', handleJapaneseEnglishToggle);
+            japaneseToEnglishAudioBtn.addEventListener('click', startJapaneseToEnglishAudioMode);
+            audioToEnglishJapaneseBtn.addEventListener('click', startAudioEnglishJapaneseMode);
+
+            document.getElementById('restartBtn').addEventListener('click', restart);
+            document.getElementById('previousWordBtn').addEventListener('click', previousWord);
+            document.getElementById('nextWordBtn').addEventListener('click', nextWord);
+            document.getElementById('shuffleBtn').addEventListener('click', shuffleWords);
+            autoplayBtn.addEventListener('click', toggleAutoplay);
+            
+            document.getElementById('speakNormalBtn').addEventListener('click', () => speakWord(1.0, null, null));
+            document.getElementById('speakSlowBtn').addEventListener('click', () => speakWord(0.6, null, null));
+
+
+            // ▼▼▼ 修正箇所 (一時停止/再開 時にオーバーレイを制御) ▼▼▼
+            function handleCardClick() {
+                if (learningMode !== 'japanese-english-audio' && learningMode !== 'audio-english-japanese') {
+                    return;
+                }
+
+                if (isPaused) {
+                    // --- 再開 ---
+                    isPaused = false;
+                    pauseOverlay.classList.add('hidden'); // ⏸️ を消す
+
+                    if (pausableTimer.callback) { 
+                        pausableTimer.start = Date.now();
+                        pausableTimer.id = setTimeout(() => {
+                            if (pausableTimer.callback) pausableTimer.callback();
+                            pausableTimer.callback = null; 
+                        }, pausableTimer.remaining);
+                    } else if (window.speechSynthesis.paused) { 
+                        window.speechSynthesis.resume();
+                    }
+                } else {
+                    // --- 一時停止 ---
+                    isPaused = true;
+                    pauseOverlay.classList.remove('hidden'); // ⏸️ を表示
+
+                    if (pausableTimer.id) { 
+                        clearTimeout(pausableTimer.id);
+                        pausableTimer.id = null;
+                        pausableTimer.remaining -= (Date.now() - pausableTimer.start);
+                    } else if (window.speechSynthesis.speaking) { 
+                        window.speechSynthesis.pause();
+                    }
+                }
+            }
+            // ▲▲▲ 修正箇所 ▲▲▲
+
+            function startPausableTimer(delay, callback) {
+                clearPausableState(); 
+                isPaused = false;
+                pausableTimer.remaining = delay;
+                pausableTimer.callback = callback;
+                pausableTimer.start = Date.now();
+                pausableTimer.id = setTimeout(() => {
+                    if (pausableTimer.callback) pausableTimer.callback();
+                    pausableTimer.callback = null; 
+                }, pausableTimer.remaining);
+            }
+
+            // ▼▼▼ 修正箇所 (リセット時にオーバーレイも非表示) ▼▼▼
+            function clearPausableState() {
+                clearTimeout(pausableTimer.id);
+                pausableTimer = { id: null, remaining: 0, start: 0, callback: null };
+                isPaused = false;
+                pauseOverlay.classList.add('hidden'); // ⏸️ を消す
+            }
+            // ▲▲▲ 修正箇所 ▲▲▲
+
+            function updateButtonStyles(activeId) {
+                modeButtons.forEach(button => {
+                    if (button.id === activeId) {
+                        button.classList.add('active');
+                    } else {
+                        button.classList.remove('active');
+                    }
+                });
+            }
+
+            function showTab(tabId) {
+                stopAutoplay(); 
+                inputSection.classList.add('hidden');
+                learnSection.classList.add('hidden');
+                document.getElementById(tabId).classList.remove('hidden');
+
+                inputTab.classList.remove('active');
+                learnTab.classList.remove('active');
+                
+                if (tabId === 'input-section') {
+                    inputTab.classList.add('active');
+                    window.speechSynthesis.cancel(); 
+                } else {
+                    learnTab.classList.add('active');
+                    startEnglishJapaneseMode(); 
+                }
+            }
+
+            function loadWords() {
+                stopAutoplay();
+                const data = dataInput.value.trim();
+                if (!data) {
+                    showMessage('データを貼り付けてから「データを読み込む」ボタンを押してください。', 'error');
+                    return;
+                }
+                words = data.split('\n').map(line => {
+                    const parts = line.split(/[\t]/);
+                    return { english: (parts[0] || '').trim(), japanese: (parts[1] || '').trim() };
+                }).filter(word => word.english && word.japanese);
+
+                if (words.length > 0) {
+                    showMessage(`単語を${words.length}件読み込みました。`, 'success');
+                    localStorage.setItem('vocabularyData', JSON.stringify(words));
+                    currentWordIndex = 0;
+                    showTab('learn-section');
+                } else {
+                    showMessage('有効な単語データが見つかりませんでした。データ形式を確認してください。', 'error');
+                    words = [];
+                    runCurrentSequence(); 
+                }
+            }
+
+            function nextWord() {
+                stopAutoplay();
+                if (words.length > 0 && currentWordIndex < words.length - 1) {
+                    currentWordIndex++;
+                    subModeToggle = true;
+                    runCurrentSequence();
+                }
+            }
+
+            function previousWord() {
+                stopAutoplay();
+                if (words.length > 0 && currentWordIndex > 0) {
+                    currentWordIndex--;
+                    subModeToggle = true;
+                    runCurrentSequence();
+                }
+            }
+            
+            function restart() {
+                stopAutoplay();
+                if (words.length > 0) {
+                    currentWordIndex = 0;
+                    subModeToggle = true;
+                    runCurrentSequence();
+                }
+            }
+
+            function shuffleWords() {
+                if (words.length === 0) return;
+                stopAutoplay();
+                for (let i = words.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [words[i], words[j]] = [words[j], words[i]];
+                }
+                currentWordIndex = 0;
+                startEnglishJapaneseMode();
+                showMessage('単語をシャッフルしました。', 'success');
+            }
+
+            function startEnglishJapaneseMode() {
+                stopAutoplay();
+                learningMode = 'english-japanese';
+                subModeToggle = true;
+                updateButtonStyles('englishJapaneseBtn'); 
+                runCurrentSequence();
+            }
+
+            function startJapaneseEnglishMode() {
+                stopAutoplay();
+                learningMode = 'japanese-english';
+                subModeToggle = true;
+                updateButtonStyles('japaneseEnglishBtn'); 
+                runCurrentSequence();
+            }
+
+            function startJapaneseToEnglishAudioMode() {
+                stopAutoplay();
+                learningMode = 'japanese-english-audio';
+                updateButtonStyles('japaneseToEnglishAudioBtn'); 
+                runCurrentSequence();
+            }
+            
+            function startAudioEnglishJapaneseMode() {
+                stopAutoplay();
+                learningMode = 'audio-english-japanese';
+                updateButtonStyles('audioToEnglishJapaneseBtn'); 
+                runCurrentSequence();
+            }
+
+            function runCurrentSequence() {
+                clearPausableState();
+                window.speechSynthesis.cancel();
+
+                if (words.length === 0) {
+                    wordCard.innerHTML = 'データがありません';
+                    counterDisplay.textContent = '';
+                    return;
+                }
+                
+                counterDisplay.textContent = `${currentWordIndex + 1} / ${words.length}`;
+                const onEndCallback = isAutoplayOn ? getAutoplayCallback() : null;
+
+                switch (learningMode) {
+                    case 'english-japanese':
+                        displayEnglishJapanese(onEndCallback);
+                        break;
+                    case 'japanese-english':
+                         displayJapaneseEnglish(onEndCallback);
+                         break;
+                    case 'japanese-english-audio':
+                        runJapaneseToEnglishAudioSequence(onEndCallback);
+                        break;
+                    case 'audio-english-japanese':
+                        runAudioEnglishJapaneseSequence(onEndCallback);
+                        break;
+                }
+            }
+            
+            function displayEnglishJapanese(onEndCallback) {
+                const currentWord = words[currentWordIndex];
+                 if (isAutoplayOn) {
+                    wordCard.innerHTML = `<div class="text-4xl font-bold text-gray-700">${currentWord.english}</div>`;
+                    speakWord(1.0, () => {
+                        setTimeout(() => {
+                            wordCard.innerHTML = `<div class="text-3xl font-bold text-gray-700">${currentWord.japanese}</div>`;
+                            if (onEndCallback) setTimeout(onEndCallback, 1500);
+                        }, 1500);
+                    }, null);
+                } else {
+                    if (subModeToggle) {
+                        showLoadingMessage(); 
+                        const onStart = () => {
+                             wordCard.innerHTML = `<div class="text-4xl font-bold text-gray-700">${currentWord.english}</div>`;
+                        };
+                        speakWord(1.0, null, onStart); 
+                    } else {
+                        wordCard.innerHTML = `<div class="text-3xl font-bold text-gray-700">${currentWord.japanese}</div>`;
+                    }
+                }
+            }
+            
+            function displayJapaneseEnglish(onEndCallback) {
+                const currentWord = words[currentWordIndex];
+                 if (isAutoplayOn) {
+                    wordCard.innerHTML = `<div class="text-3xl font-bold text-gray-700">${currentWord.japanese}</div>`;
+                    speakWord(1.0, () => { 
+                        setTimeout(() => {
+                            wordCard.innerHTML = `<div class="text-4xl font-bold text-gray-700">${currentWord.english}</div>`;
+                            if (onEndCallback) setTimeout(onEndCallback, 1500);
+                        }, 2000);
+                    }, null); 
+                } else {
+                    if (subModeToggle) {
+                        wordCard.innerHTML = `<div class="text-3xl font-bold text-gray-700">${currentWord.japanese}</div>`;
+                        speakWord(1.0, null, null); 
+                    } else {
+                        wordCard.innerHTML = `<div class="text-4xl font-bold text-gray-700">${currentWord.english}</div>`;
+                        speakWord(1.0, null, null); 
+                    }
+                }
+            }
+
+            function runJapaneseToEnglishAudioSequence(onEndCallback) {
+                wordCard.innerHTML = `<div class="text-3xl font-bold text-gray-700">${words[currentWordIndex].japanese}</div>`;
+                
+                const sequenceAction = () => {
+                    wordCard.innerHTML = `<div class="text-4xl font-bold text-gray-700">${words[currentWordIndex].english}</div>`;
+                    speakWord(1.0, onEndCallback, null);
+                };
+
+                startPausableTimer(4000, sequenceAction);
+            }
+
+            function runAudioEnglishJapaneseSequence(onEndCallback) {
+                showLoadingMessage('発音を聞いた後に語意が表示されます'); 
+
+                const showWordsAction = () => {
+                    const word = words[currentWordIndex];
+                    wordCard.innerHTML = `
+                        <div class="text-4xl font-bold text-gray-700">${word.english}</div>
+                        <div class="text-2xl text-gray-600 mt-2">${word.japanese}</div>`;
+                    speakWord(1.0, onEndCallback, null);
+                };
+
+                const onAudioEnd = () => {
+                    startPausableTimer(3000, showWordsAction);
+                };
+
+                speakWord(1.0, onAudioEnd, null);
+            }
+            
+            function handleEnglishJapaneseToggle() {
+                if (learningMode === 'english-japanese') {
+                    stopAutoplay();
+                    subModeToggle = !subModeToggle;
+                    runCurrentSequence();
+                } else {
+                    startEnglishJapaneseMode();
+                }
+            }
+
+            function handleJapaneseEnglishToggle() {
+                if (learningMode === 'japanese-english') {
+                    stopAutoplay();
+                    subModeToggle = !subModeToggle;
+                    runCurrentSequence();
+                } else {
+                    startJapaneseEnglishMode();
+                }
+            }
+
+            function toggleAutoplay() {
+                if (words.length === 0) return;
+                isAutoplayOn = !isAutoplayOn;
+
+                if (isAutoplayOn) {
+                    autoplayBtn.textContent = '停止';
+                    autoplayBtn.classList.replace('bg-teal-500', 'bg-red-500');
+                    autoplayBtn.classList.replace('hover:bg-teal-600', 'hover:bg-red-600');
+                    currentWordIndex = 0;
+                    subModeToggle = true;
+                    runCurrentSequence();
+                } else {
+                    stopAutoplay();
+                }
+            }
+
+            function getAutoplayCallback() {
+                return () => {
+                    if (isAutoplayOn) {
+                        if (currentWordIndex < words.length - 1) {
+                            setTimeout(() => {
+                                currentWordIndex++;
+                                subModeToggle = true;
+                                runCurrentSequence();
+                            }, 1500);
+                        } else {
+                            stopAutoplay();
+                            showMessage('通し再生が完了しました。', 'success');
+                        }
+                    }
+                };
+            }
+
+            function stopAutoplay() {
+                isAutoplayOn = false;
+                if (autoplayBtn) {
+                    autoplayBtn.textContent = '通し再生';
+                    autoplayBtn.classList.replace('bg-red-500', 'bg-teal-500');
+                    autoplayBtn.classList.replace('hover:bg-red-600', 'hover:bg-teal-600');
+                }
+                
+                clearPausableState();
+                window.speechSynthesis.cancel();
+            }
+
+            function speakWord(rate = 1.0, onEndCallback = null, onStartCallback = null) {
+                clearPausableState();
+
+                if (words.length === 0 || !words[currentWordIndex]) return;
+                window.speechSynthesis.cancel();
+                const currentWordText = words[currentWordIndex].english;
+                if (currentWordText) {
+                    const speech = new SpeechSynthesisUtterance(currentWordText);
+                    speech.lang = 'en-US';
+                    speech.rate = rate;
+                    if (onEndCallback && typeof onEndCallback === 'function') {
+                        speech.onend = onEndCallback;
+                    }
+                    if (onStartCallback && typeof onStartCallback === 'function') {
+                        speech.onstart = onStartCallback;
+                    }
+                    window.speechSynthesis.speak(speech);
+                }
+            }
+
+            function showLoadingMessage(msg = 'Loading...') {
+                wordCard.innerHTML = `<div class="text-2xl font-semibold text-gray-500 animate-pulse">${msg}</div>`;
+            }
+
+            function showMessage(msg, type = 'success') {
+                messageDisplay.textContent = msg;
+                messageDisplay.style.color = type === 'success' ? '#28a745' : '#d9534f';
+                setTimeout(() => { if (messageDisplay.textContent === msg) messageDisplay.textContent = ''; }, 4000);
+            }
+
+            (function() {
+                const cachedData = localStorage.getItem('vocabularyData');
+                if (cachedData) {
+                    try {
+                        words = JSON.parse(cachedData);
+                        if (words.length > 0) {
+                            dataInput.value = words.map(word => `${word.english}\t${word.japanese}`).join('\n');
+                            currentWordIndex = 0;
+                            showTab('learn-section');
+                            showMessage('キャッシュから語彙データを読み込みました。', 'success');
+                        }
+                    } catch (e) {
+                        console.error("Failed to parse cached data:", e);
+                        localStorage.removeItem('vocabularyData');
+                    }
+                }
+            })();
+        });
+    </script>
+</body>
+</html>
